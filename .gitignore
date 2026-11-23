@@ -1,7 +1,9 @@
 node_modules/
-*/node_modules/
-.parcel-cache/
-*/.parcel-cache/
-dist/
-*/dist/
 .env
+server/.env
+server/uploads/
+server/data/knowledge-store.json
+client/dist/
+.parcel-cache/
+mobile/node_modules
+    

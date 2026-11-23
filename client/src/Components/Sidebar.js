@@ -10,7 +10,6 @@ const Sidebar = ({ isExpanded, setIsExpanded }) => {
     { title: "Attendance Records", path: "/attendancerecords", icon: "fa-solid fa-square-check" },
     { title: "WFH Requests", path: "/wfhrequests", icon: "fa-solid fa-house" },
     { title: "Attendance Policies", path: "/attendancepolicies", icon: "fa-solid fa-file-contract" },
-    { title: "Report & Analytics", path: "/analytics", icon: "fa-solid fa-chart-simple" },
     { title: "Office QR Screen", path: "/qrcode", icon: "fa-solid fa-qrcode" },
   ];
 

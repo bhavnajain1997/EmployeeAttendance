@@ -88,7 +88,6 @@ const AttendancePolicies = () => {
             })}
           </div>
 
-          {/* Right: Recharts Bar & Pie Chart */}
           <div className="lg:col-span-5 flex flex-col gap-6">
             <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
               <h3 className="text-sm font-semibold text-slate-900 mb-4 pb-2 border-b border-slate-100">

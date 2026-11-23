@@ -1,25 +1,42 @@
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
 import SideBar from "./Sidebar";
 
-// Agar backend kisi aur port par hai, to URL update karna.
-const API_URL = "http://localhost:5000";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  Legend,
+} from "recharts";
 
-// Late arrival ka demo rule: check-in 9:30 AM ke baad.
-// Apni actual office policy ke according change kar sakti ho.
+const API_URL = "http://localhost:5000";
 const LATE_AFTER_MINUTES = 9 * 60 + 30;
 
-const getToday = () => {
-  const parts = new Intl.DateTimeFormat("en-CA", {
+const getToday = () =>
+  new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Kolkata",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
 
-  return parts;
+const getRecordDate = (record) => {
+  const rawDate = record.date || record.createdAt;
+  if (!rawDate) return "";
+
+  if (typeof rawDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawDate)) {
+    return rawDate;
+  }
+
+  return new Date(rawDate).toLocaleDateString("en-CA", {
+    timeZone: "Asia/Kolkata",
+  });
 };
 
 const Dashboard = () => {
@@ -34,32 +51,25 @@ const Dashboard = () => {
   useEffect(() => {
     const fetchDashboardData = async () => {
       try {
-        setLoading(true);
         setApiError("");
 
-        const [employeesResponse, attendanceResponse] =
-          await Promise.all([
-            fetch(`${API_URL}/api/employees`),
-            fetch(`${API_URL}/api/attendance`),
-          ]);
+        const [employeesResponse, attendanceResponse] = await Promise.all([
+          fetch(`${API_URL}/api/employees`),
+          fetch(`${API_URL}/api/attendance`),
+        ]);
 
         if (!employeesResponse.ok || !attendanceResponse.ok) {
-          throw new Error("Dashboard data load nahi ho paya.");
+          throw new Error("Failed to load dashboard data.");
         }
 
         const employeesData = await employeesResponse.json();
         const attendanceData = await attendanceResponse.json();
 
-        setEmployees(
-          Array.isArray(employeesData) ? employeesData : []
-        );
-
-        setAttendance(
-          Array.isArray(attendanceData) ? attendanceData : []
-        );
+        setEmployees(Array.isArray(employeesData) ? employeesData : []);
+        setAttendance(Array.isArray(attendanceData) ? attendanceData : []);
       } catch (error) {
         setApiError(
-          "Backend connect nahi ho raha. Check karo ki server port 5000 par running hai."
+          "Unable to connect to the backend. Please check whether the server is running on port 5000."
         );
       } finally {
         setLoading(false);
@@ -67,36 +77,77 @@ const Dashboard = () => {
     };
 
     fetchDashboardData();
+    const interval = setInterval(fetchDashboardData, 30000);
+
+    return () => clearInterval(interval);
   }, []);
 
   const today = getToday();
 
   const todayAttendance = attendance.filter(
-    (record) => record.date === today
+    (record) => getRecordDate(record) === today
   );
 
-  const presentToday = todayAttendance.filter(
-    (record) =>
-      record.checkIn &&
-      ["Present", "Late"].includes(record.status)
-  ).length;
+  const presentToday = todayAttendance.filter((record) => {
+    const status = (record.status || "").toLowerCase();
+    return status === "present" || status === "late";
+  }).length;
 
   const lateArrivals = todayAttendance.filter((record) => {
     if (!record.checkIn) return false;
 
-    const checkInDate = new Date(record.checkIn);
+    let hours;
+    let minutes;
 
-    const timeInIndia = new Intl.DateTimeFormat("en-GB", {
-      timeZone: "Asia/Kolkata",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    }).format(checkInDate);
+    if (/^\d{1,2}:\d{2}$/.test(record.checkIn)) {
+      [hours, minutes] = record.checkIn.split(":").map(Number);
+    } else {
+      const time = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Kolkata",
+        hour: "2-digit",
+        minute: "2-digit",
+        hourCycle: "h23",
+      }).format(new Date(record.checkIn));
 
-    const [hours, minutes] = timeInIndia.split(":").map(Number);
+      [hours, minutes] = time.split(":").map(Number);
+    }
 
     return hours * 60 + minutes > LATE_AFTER_MINUTES;
   }).length;
+
+  // Build the bar graph from actual attendance records.
+  const attendanceChartData = useMemo(() => {
+    const grouped = {};
+
+    attendance.forEach((record) => {
+      const date = getRecordDate(record);
+      if (!date) return;
+
+      if (!grouped[date]) {
+        grouped[date] = {
+          date: date.slice(5),
+          present: 0,
+          late: 0,
+          absent: 0,
+        };
+      }
+
+      const status = (record.status || "").toLowerCase();
+
+      if (status === "late") {
+        grouped[date].late++;
+      } else if (status === "present") {
+        grouped[date].present++;
+      } else if (status === "absent") {
+        grouped[date].absent++;
+      }
+    });
+
+    return Object.entries(grouped)
+      .sort(([dateA], [dateB]) => dateA.localeCompare(dateB))
+      .slice(-7)
+      .map(([, value]) => value);
+  }, [attendance]);
 
   const cardGradientStyle = {
     backgroundImage:
@@ -110,6 +161,15 @@ const Dashboard = () => {
       month: "short",
       day: "numeric",
     });
+
+  // Read the logged-in user's details if the login page saved them.
+  const loggedInUser = useMemo(() => {
+    try {
+      return JSON.parse(localStorage.getItem("loggedInUser") || "null");
+    } catch {
+      return null;
+    }
+  }, []);
 
   const cards = [
     {
@@ -128,8 +188,8 @@ const Dashboard = () => {
       color: "text-amber-400",
     },
     {
-      title: "WFH Requests Pending",
-      value: "API not connected",
+      title: "Attendance Records",
+      value: attendance.length,
       color: "text-cyan-400",
     },
   ];
@@ -148,32 +208,33 @@ const Dashboard = () => {
           </h1>
         </div>
 
+        {/* Employee information */}
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-slate-700 text-sm">
           <div>
             <span className="font-semibold text-slate-900">
               Employee ID:
             </span>{" "}
-            VX-101
+            {loggedInUser?.employeeId ||
+              loggedInUser?.empId ||
+              "Not available"}
           </div>
 
           <div>
-            <span className="font-semibold text-slate-900">
-              Name:
-            </span>{" "}
-            Admin User
+            <span className="font-semibold text-slate-900">Name:</span>{" "}
+            {loggedInUser?.name ||
+              loggedInUser?.employeeName ||
+              "Not available"}
           </div>
 
           <div>
             <span className="font-semibold text-slate-900">
               Designation:
             </span>{" "}
-            HR Operations
+            {loggedInUser?.designation || "Not available"}
           </div>
 
-          <div className="sm:col-span-2 lg:col-span-1">
-            <span className="font-semibold text-slate-900">
-              Date:
-            </span>{" "}
+          <div>
+            <span className="font-semibold text-slate-900">Date:</span>{" "}
             {formatDate(new Date())}
           </div>
         </div>
@@ -182,6 +243,7 @@ const Dashboard = () => {
           <p className="text-sm text-red-600">{apiError}</p>
         )}
 
+        {/* Dashboard cards - original colors preserved */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {cards.map((card) => (
             <div
@@ -200,14 +262,58 @@ const Dashboard = () => {
           ))}
         </div>
 
-        <div className="flex justify-start sm:justify-end mt-4">
-          <div className="w-full max-w-sm rounded-2xl overflow-hidden shadow-lg border border-slate-200 bg-white p-2">
+        {/* Bar graph on the left and calendar on the right */}
+        <div className="grid grid-cols-2 lg:grid-cols-2 gap-6 mt-4">
+          <div className="bg-white rounded-xl shadow p-5 min-w-0">
+            <h2 className="text-lg font-semibold mb-4">
+              Attendance Overview
+            </h2>
+
+            {attendanceChartData.length > 0 ? (
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={attendanceChartData}>
+                  <CartesianGrid strokeDasharray="3 3" />
+                  <XAxis dataKey="date" />
+                  <YAxis allowDecimals={false} />
+                  <Tooltip />
+                  <Legend />
+
+                  <Bar
+                    dataKey="present"
+                    name="Present"
+                    fill="#22c55e"
+                  />
+                  <Bar
+                    dataKey="late"
+                    name="Late"
+                    fill="#f59e0b"
+                  />
+                  <Bar
+                    dataKey="absent"
+                    name="Absent"
+                    fill="#ef4444"
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <p className="text-gray-500 py-10 text-center">
+                {loading
+                  ? "Loading attendance data..."
+                  : "No attendance records available yet."}
+              </p>
+            )}
+            
+          </div>
+           <div className="bg-white rounded-xl shadow p-5 min-w-0 flex justify-end" >
+            
+
             <Calendar
               onChange={setSelectedDate}
               value={selectedDate}
-              className="w-full border-0 font-sans"
             />
+
           </div>
+          
         </div>
       </main>
     </div>
