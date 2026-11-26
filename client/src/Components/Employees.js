@@ -1,8 +1,8 @@
-
 import React, { useState, useEffect } from "react";
 import SideBar from "./Sidebar";
 
-const API = "http://localhost:5000/api/employees";
+const API_URL = process.env.REACT_APP_API_URL || "http://localhost:5000";
+const API = `${API_URL}/api/employees`;
 
 const Employees = () => {
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
@@ -15,16 +15,17 @@ const Employees = () => {
   const [newEmp, setNewEmp] = useState({
     name: "",
     empId: "",
-    department: "",
+    department: "Engineering",
+    designation: "",
+    shift: "09:30 AM - 06:30 PM",
+    workType: "Office",
+    wfhEligible: true,
     email: "",
-    status: "Active",
   });
 
-  // Load employees from MongoDB
   const fetchEmployees = async () => {
     try {
       setError("");
-
       const response = await fetch(API);
 
       if (!response.ok) {
@@ -37,14 +38,15 @@ const Employees = () => {
         data.map((emp) => ({
           ...emp,
           id: emp.employeeId,
-          department: emp.designation || emp.department || "General",
-          status: emp.status || "Active",
+          department: emp.department || "Engineering",
+          designation: emp.designation || "Associate",
+          shift: emp.shift || "09:30 AM - 06:30 PM",
+          workType: emp.workType || "Office",
+          status: emp.isVerified === false ? "Pending" : "Active",
         }))
       );
     } catch (err) {
-      setError(
-        "Unable to load employees. Please check the server and API."
-      );
+      setError("Unable to load employees. Please check the server and API.");
     } finally {
       setLoading(false);
     }
@@ -54,7 +56,6 @@ const Employees = () => {
     fetchEmployees();
   }, []);
 
-  // Add employee to MongoDB
   const handleAddEmployee = async (e) => {
     e.preventDefault();
     setError("");
@@ -68,7 +69,11 @@ const Employees = () => {
         body: JSON.stringify({
           employeeId: newEmp.empId.trim().toUpperCase(),
           name: newEmp.name.trim(),
-          designation: newEmp.department.trim() || "General",
+          department: newEmp.department.trim() || "Engineering",
+          designation: newEmp.designation.trim() || "Associate",
+          shift: newEmp.shift,
+          workType: newEmp.workType,
+          wfhEligible: newEmp.wfhEligible,
           email: newEmp.email.trim(),
           role: "employee",
         }),
@@ -77,45 +82,36 @@ const Employees = () => {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(
-          data.message || data.error || "Failed to save employee."
-        );
+        throw new Error(data.message || data.error || "Failed to save employee.");
       }
 
       setNewEmp({
         name: "",
         empId: "",
-        department: "",
+        department: "Engineering",
+        designation: "",
+        shift: "09:30 AM - 06:30 PM",
+        workType: "Office",
+        wfhEligible: true,
         email: "",
-        status: "Active",
       });
 
       setIsModalOpen(false);
       await fetchEmployees();
-
-      alert("Employee added successfully!");
     } catch (err) {
-      alert(
-        err.message || "Failed to add employee. Please check the server."
-      );
+      alert(err.message || "Failed to add employee. Please check the server.");
     }
   };
 
-  // Delete employee from MongoDB
   const handleDelete = async (id) => {
-    if (
-      !window.confirm(
-        "Are you sure you want to delete this employee?"
-      )
-    ) {
+    if (!window.confirm("Are you sure you want to delete this sample employee?")) {
       return;
     }
 
     try {
-      const response = await fetch(
-        `${API}/${encodeURIComponent(id)}`,
-        { method: "DELETE" }
-      );
+      const response = await fetch(`${API}/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
 
       if (!response.ok) {
         const data = await response.json();
@@ -123,22 +119,16 @@ const Employees = () => {
       }
 
       await fetchEmployees();
-      alert("Employee deleted successfully!");
     } catch (err) {
-      alert(
-        err.message || "Failed to delete employee. Please try again."
-      );
+      alert(err.message || "Failed to delete employee. Please try again.");
     }
   };
 
   const filteredEmployees = employees.filter(
     (emp) =>
-      (emp.name || "")
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase()) ||
-      (emp.id || "")
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase())
+      (emp.name || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (emp.id || "").toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (emp.department || "").toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -155,7 +145,7 @@ const Employees = () => {
               Employee Directory
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Manage staff accounts, departments, and active portal credentials.
+              Manage sample employee records, departments, shifts, and work types.
             </p>
           </div>
 
@@ -181,7 +171,7 @@ const Employees = () => {
 
             <input
               type="text"
-              placeholder="Enter Employee Name or Employee ID..."
+              placeholder="Search by Name, Employee ID, or Department..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="w-full pl-9 pr-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:border-blue-950 transition"
@@ -194,10 +184,11 @@ const Employees = () => {
             <table className="w-full text-left text-sm text-slate-700">
               <thead className="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider font-semibold border-b border-slate-200">
                 <tr>
-                  <th className="py-4 px-5">Name</th>
+                  <th className="py-4 px-5">Employee</th>
                   <th className="py-4 px-5">Employee ID</th>
-                  <th className="py-4 px-5">Department</th>
-                  <th className="py-4 px-5">Email</th>
+                  <th className="py-4 px-5">Department & Role</th>
+                  <th className="py-4 px-5">Shift & Mode</th>
+                  <th className="py-4 px-5">WFH</th>
                   <th className="py-4 px-5">Status</th>
                   <th className="py-4 px-5 text-center">Action</th>
                 </tr>
@@ -206,7 +197,7 @@ const Employees = () => {
               <tbody className="divide-y divide-slate-100">
                 {loading ? (
                   <tr>
-                    <td colSpan="6" className="py-10 text-center">
+                    <td colSpan="7" className="py-10 text-center">
                       Loading employees...
                     </td>
                   </tr>
@@ -221,20 +212,47 @@ const Employees = () => {
                           <div className="w-8 h-8 rounded-full bg-blue-950 text-white text-xs font-bold flex items-center justify-center shrink-0">
                             {(emp.name || "?").charAt(0)}
                           </div>
-                          <span>{emp.name}</span>
+                          <div>
+                            <div>{emp.name}</div>
+                            <div className="text-xs text-slate-400 font-normal">
+                              {emp.email || "—"}
+                            </div>
+                          </div>
                         </div>
                       </td>
 
-                      <td className="py-4 px-5 text-slate-600 font-semibold whitespace-nowrap">
+                      <td className="py-4 px-5 text-slate-700 font-semibold whitespace-nowrap">
                         {emp.id}
                       </td>
 
-                      <td className="py-4 px-5 text-slate-600 whitespace-nowrap">
-                        {emp.department}
+                      <td className="py-4 px-5 whitespace-nowrap">
+                        <div className="font-medium text-slate-800">
+                          {emp.department}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {emp.designation}
+                        </div>
                       </td>
 
-                      <td className="py-4 px-5 text-slate-500 whitespace-nowrap">
-                        {emp.email || "—"}
+                      <td className="py-4 px-5 whitespace-nowrap">
+                        <div className="text-xs font-medium text-slate-700">
+                          {emp.shift}
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          {emp.workType}
+                        </div>
+                      </td>
+
+                      <td className="py-4 px-5 whitespace-nowrap">
+                        <span
+                          className={`inline-block px-2 py-0.5 text-xs font-medium rounded-md ${
+                            emp.wfhEligible !== false
+                              ? "bg-sky-50 text-sky-700 border border-sky-200"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {emp.wfhEligible !== false ? "Eligible" : "Office Only"}
+                        </span>
                       </td>
 
                       <td className="py-4 px-5 whitespace-nowrap">
@@ -264,11 +282,11 @@ const Employees = () => {
                 ) : (
                   <tr>
                     <td
-                      colSpan="6"
+                      colSpan="7"
                       className="py-10 text-center text-slate-400 text-sm"
                     >
                       {error ||
-                        "No employees found. Add an employee to get started."}
+                        "No employees found. Add a sample employee to get started."}
                     </td>
                   </tr>
                 )}
@@ -282,13 +300,13 @@ const Employees = () => {
             <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-100">
               <div className="flex items-center justify-between pb-4 border-b border-slate-100 mb-4">
                 <h3 className="text-lg font-bold text-slate-900">
-                  Add New Employee
+                  Add Sample Employee
                 </h3>
 
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="text-slate-400 hover:text-slate-700 text-sm"
+                  className="text-slate-400 hover:text-slate-700 text-sm cursor-pointer"
                   aria-label="Close dialog"
                 >
                   ✕
@@ -297,24 +315,8 @@ const Employees = () => {
 
               <form
                 onSubmit={handleAddEmployee}
-                className="flex flex-col gap-4"
+                className="flex flex-col gap-3.5"
               >
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Full Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. John Doe"
-                    value={newEmp.name}
-                    onChange={(e) =>
-                      setNewEmp({ ...newEmp, name: e.target.value })
-                    }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:border-blue-950"
-                  />
-                </div>
-
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -323,15 +325,49 @@ const Employees = () => {
                     <input
                       type="text"
                       required
-                      placeholder="e.g. EMP-106"
+                      placeholder="e.g. EMP-105"
                       value={newEmp.empId}
                       onChange={(e) =>
                         setNewEmp({ ...newEmp, empId: e.target.value })
                       }
-                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:border-blue-950"
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:border-blue-950 uppercase"
                     />
                   </div>
 
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="e.g. Kabir Sharma (Sample)"
+                      value={newEmp.name}
+                      onChange={(e) =>
+                        setNewEmp({ ...newEmp, name: e.target.value })
+                      }
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:border-blue-950"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Demo Email Address *
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="e.g. kabir.demo@vorldx.com"
+                    value={newEmp.email}
+                    onChange={(e) =>
+                      setNewEmp({ ...newEmp, email: e.target.value })
+                    }
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:border-blue-950"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
                       Department
@@ -346,36 +382,80 @@ const Employees = () => {
                       className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:border-blue-950"
                     />
                   </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Designation
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Software Engineer"
+                      value={newEmp.designation}
+                      onChange={(e) =>
+                        setNewEmp({ ...newEmp, designation: e.target.value })
+                      }
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:border-blue-950"
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1">
-                    Email Address *
-                  </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Work Mode
+                    </label>
+                    <select
+                      value={newEmp.workType}
+                      onChange={(e) =>
+                        setNewEmp({ ...newEmp, workType: e.target.value })
+                      }
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:border-blue-950 bg-white"
+                    >
+                      <option value="Office">Office</option>
+                      <option value="Hybrid">Hybrid</option>
+                      <option value="Remote">Remote</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Shift Timing
+                    </label>
+                    <input
+                      type="text"
+                      value={newEmp.shift}
+                      onChange={(e) =>
+                        setNewEmp({ ...newEmp, shift: e.target.value })
+                      }
+                      className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:border-blue-950"
+                    />
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer pt-1">
                   <input
-                    type="email"
-                    required
-                    placeholder="e.g. john@example.com"
-                    value={newEmp.email}
+                    type="checkbox"
+                    checked={newEmp.wfhEligible}
                     onChange={(e) =>
-                      setNewEmp({ ...newEmp, email: e.target.value })
+                      setNewEmp({ ...newEmp, wfhEligible: e.target.checked })
                     }
-                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:border-blue-950"
+                    className="rounded border-slate-300"
                   />
-                </div>
+                  <span>Eligible for Work From Home (WFH) requests</span>
+                </label>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <div className="flex justify-end gap-2 pt-3 border-t border-slate-100">
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition"
+                    className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition cursor-pointer"
                   >
                     Cancel
                   </button>
 
                   <button
                     type="submit"
-                    className="px-4 py-2 text-xs font-semibold bg-blue-950 text-white rounded-lg hover:bg-blue-900 transition"
+                    className="px-4 py-2 text-xs font-semibold bg-blue-950 text-white rounded-lg hover:bg-blue-900 transition cursor-pointer"
                   >
                     Save Employee
                   </button>

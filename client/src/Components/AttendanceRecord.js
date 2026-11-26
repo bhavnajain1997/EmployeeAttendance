@@ -1,6 +1,7 @@
-
 import React, { useState, useEffect } from "react";
 import SideBar from "./Sidebar";
+
+const API_URL = process.env.REACT_APP_API_URL || "http://localhost:5000";
 
 const AttendanceRecord = () => {
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
@@ -9,27 +10,65 @@ const AttendanceRecord = () => {
   const [statusFilter, setStatusFilter] = useState("All Status");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [editingRecord, setEditingRecord] = useState(null);
+  const [updatedStatus, setUpdatedStatus] = useState("Present");
+  const [saving, setSaving] = useState(false);
+
+  const fetchAttendance = async () => {
+    try {
+      setError("");
+      const response = await fetch(`${API_URL}/api/attendance`);
+
+      if (!response.ok) {
+        throw new Error("Unable to load attendance records");
+      }
+
+      const data = await response.json();
+      setRecords(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setError("Could not load attendance. Please check your backend server.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    const fetchAttendance = async () => {
-      try {
-        const response = await fetch("http://localhost:5000/api/attendance");
-
-        if (!response.ok) {
-          throw new Error("Unable to load attendance records");
-        }
-
-        const data = await response.json();
-        setRecords(Array.isArray(data) ? data : []);
-      } catch (err) {
-        setError("Could not load attendance. Please check your backend server.");
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchAttendance();
   }, []);
+
+  const openRegularizeModal = (record) => {
+    setEditingRecord(record);
+    setUpdatedStatus(record.status || "Present");
+  };
+
+  const handleSaveCorrection = async (e) => {
+    e.preventDefault();
+    if (!editingRecord) return;
+
+    setSaving(true);
+    try {
+      const response = await fetch(
+        `${API_URL}/api/attendance/${editingRecord._id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: updatedStatus }),
+        }
+      );
+
+      if (!response.ok) {
+        const data = await response.json();
+        throw new Error(data.message || "Failed to update attendance status.");
+      }
+
+      setEditingRecord(null);
+      await fetchAttendance();
+    } catch (err) {
+      alert(err.message || "Unable to save attendance correction.");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const filteredRecords = records.filter((record) => {
     const employeeSearch = `${record.employeeId || ""} ${
@@ -92,6 +131,8 @@ const AttendanceRecord = () => {
         return "bg-emerald-50 text-emerald-700 border-emerald-200";
       case "late":
         return "bg-amber-50 text-amber-700 border-amber-200";
+      case "wfh":
+        return "bg-sky-50 text-sky-700 border-sky-200";
       case "half day":
       case "half-day":
         return "bg-blue-50 text-blue-700 border-blue-200";
@@ -116,7 +157,7 @@ const AttendanceRecord = () => {
               Attendance Records
             </h1>
             <p className="text-sm text-slate-500 mt-1">
-              Daily employee check-in logs and status reports.
+              Daily employee check-in logs, status filters, and HR attendance corrections.
             </p>
           </div>
 
@@ -145,6 +186,7 @@ const AttendanceRecord = () => {
             <option>All Status</option>
             <option>Present</option>
             <option>Late</option>
+            <option>WFH</option>
             <option>Half Day</option>
             <option>Absent</option>
           </select>
@@ -210,8 +252,14 @@ const AttendanceRecord = () => {
                           {record.status || "Unknown"}
                         </span>
                       </td>
-                      <td className="py-4 px-5 text-center text-slate-400">
-                        —
+                      <td className="py-4 px-5 text-center">
+                        <button
+                          type="button"
+                          onClick={() => openRegularizeModal(record)}
+                          className="px-3 py-1 text-xs font-semibold rounded-lg bg-blue-50 text-blue-950 hover:bg-blue-100 border border-blue-200 transition cursor-pointer"
+                        >
+                          Edit Status
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -220,6 +268,72 @@ const AttendanceRecord = () => {
             </div>
           )}
         </div>
+
+        {editingRecord && (
+          <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-100">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
+                <h3 className="text-base font-bold text-slate-900">
+                  Attendance Correction
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setEditingRecord(null)}
+                  className="text-slate-400 hover:text-slate-700 text-sm cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <form onSubmit={handleSaveCorrection} className="space-y-4">
+                <div className="text-xs text-slate-600 bg-slate-50 p-3 rounded-lg border border-slate-200">
+                  <p>
+                    <span className="font-semibold text-slate-900">Employee:</span>{" "}
+                    {editingRecord.employeeName} ({editingRecord.employeeId})
+                  </p>
+                  <p className="mt-1">
+                    <span className="font-semibold text-slate-900">Date:</span>{" "}
+                    {formatDate(editingRecord.date)}
+                  </p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Select Permitted Status
+                  </label>
+                  <select
+                    value={updatedStatus}
+                    onChange={(e) => setUpdatedStatus(e.target.value)}
+                    className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg outline-none focus:border-blue-950 bg-white"
+                  >
+                    <option value="Present">Present</option>
+                    <option value="Late">Late</option>
+                    <option value="WFH">WFH</option>
+                    <option value="Half Day">Half Day</option>
+                    <option value="Absent">Absent</option>
+                  </select>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setEditingRecord(null)}
+                    className="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg transition cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={saving}
+                    className="px-4 py-2 text-xs font-semibold bg-blue-950 text-white rounded-lg hover:bg-blue-900 transition cursor-pointer disabled:opacity-60"
+                  >
+                    {saving ? "Saving..." : "Update Status"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </main>
     </div>
   );

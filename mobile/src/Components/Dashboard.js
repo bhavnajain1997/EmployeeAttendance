@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,11 +7,40 @@ import {
   SafeAreaView,
   Modal,
   Pressable,
+  ActivityIndicator,
 } from 'react-native';
-import { FontAwesome5, FontAwesome } from '@expo/vector-icons';
+import { FontAwesome } from '@expo/vector-icons';
 
-const Dashboard = ({ navigate }) => {
+const API_URL = 'http://192.168.29.25:5000';
+
+const getTodayIST = () =>
+  new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date());
+
+const Dashboard = ({ navigate, user, onLogout }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [todayStatus, setTodayStatus] = useState('Not Checked In');
+  const [stats, setStats] = useState({
+    totalLogs: 0,
+    presentDays: 0,
+    lateArrivals: 0,
+    wfhPending: 0,
+  });
+
+  const employeeId = user?.employeeId || 'EMP-102';
+  const employeeName = user?.name || 'Rohan Verma (Sample)';
+  const designation = user?.designation || 'Software Engineer';
+  const initials = employeeName
+    .split(' ')
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join('')
+    .toUpperCase();
 
   const formattedDate = new Date().toLocaleDateString('en-US', {
     weekday: 'short',
@@ -20,6 +49,70 @@ const Dashboard = ({ navigate }) => {
     day: 'numeric',
   });
 
+  const fetchEmployeeStats = useCallback(async () => {
+    try {
+      const [attRes, wfhRes] = await Promise.all([
+        fetch(`${API_URL}/api/attendance`),
+        fetch(`${API_URL}/api/wfh`),
+      ]);
+
+      const attData = attRes.ok ? await attRes.json() : [];
+      const wfhData = wfhRes.ok ? await wfhRes.json() : [];
+
+      const myAtt = Array.isArray(attData)
+        ? attData.filter(
+            (r) => (r.employeeId || '').toUpperCase() === employeeId.toUpperCase()
+          )
+        : [];
+
+      const myWfh = Array.isArray(wfhData)
+        ? wfhData.filter(
+            (w) => (w.employeeId || '').toUpperCase() === employeeId.toUpperCase()
+          )
+        : [];
+
+      const today = getTodayIST();
+      const todayRec = myAtt.find((r) => r.date === today);
+
+      if (todayRec) {
+        if (todayRec.checkOut) {
+          setTodayStatus(`Checked Out (${todayRec.status})`);
+        } else {
+          setTodayStatus(`Checked In (${todayRec.status})`);
+        }
+      } else {
+        setTodayStatus('Not Checked In');
+      }
+
+      const presentCount = myAtt.filter((r) =>
+        ['present', 'late', 'wfh'].includes((r.status || '').toLowerCase())
+      ).length;
+
+      const lateCount = myAtt.filter(
+        (r) => (r.status || '').toLowerCase() === 'late'
+      ).length;
+
+      const pendingWfhCount = myWfh.filter(
+        (w) => (w.status || '').toLowerCase() === 'pending'
+      ).length;
+
+      setStats({
+        totalLogs: myAtt.length,
+        presentDays: presentCount,
+        lateArrivals: lateCount,
+        wfhPending: pendingWfhCount,
+      });
+    } catch (error) {
+      setTodayStatus('Offline Mode');
+    } finally {
+      setLoading(false);
+    }
+  }, [employeeId]);
+
+  useEffect(() => {
+    fetchEmployeeStats();
+  }, [fetchEmployeeStats]);
+
   const handleNav = (route) => {
     setIsSidebarOpen(false);
     if (navigate) navigate(route);
@@ -27,7 +120,6 @@ const Dashboard = ({ navigate }) => {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#ffffff' }}>
-      {/* 1. Header Bar */}
       <View
         style={{
           flexDirection: 'row',
@@ -51,10 +143,27 @@ const Dashboard = ({ navigate }) => {
         >
           <FontAwesome name="bars" size={18} color="#ffffff" />
         </TouchableOpacity>
-        <Text style={{ color: '#070e24', fontSize: 20, fontWeight: 'bold', letterSpacing: -0.5 }}>
+        <Text
+          style={{
+            color: '#070e24',
+            fontSize: 20,
+            fontWeight: 'bold',
+            letterSpacing: -0.5,
+          }}
+        >
           Dashboard
         </Text>
-        <View style={{ width: 38 }} />
+        <TouchableOpacity
+          onPress={fetchEmployeeStats}
+          style={{
+            padding: 8,
+            borderRadius: 8,
+            backgroundColor: '#f1f5f9',
+          }}
+          activeOpacity={0.7}
+        >
+          <FontAwesome name="refresh" size={16} color="#070e24" />
+        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -62,7 +171,6 @@ const Dashboard = ({ navigate }) => {
         contentContainerStyle={{ padding: 16, paddingBottom: 35 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* 2. Employee Info Blue Box */}
         <View
           style={{
             backgroundColor: '#070e24',
@@ -91,9 +199,13 @@ const Dashboard = ({ navigate }) => {
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <FontAwesome name="id-badge" size={14} color="#94a3b8" />
-              <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '500' }}>Employee ID:</Text>
+              <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '500' }}>
+                Employee ID:
+              </Text>
             </View>
-            <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '700' }}>VX-101</Text>
+            <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '700' }}>
+              {employeeId}
+            </Text>
           </View>
 
           <View
@@ -108,9 +220,13 @@ const Dashboard = ({ navigate }) => {
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <FontAwesome name="user" size={14} color="#94a3b8" />
-              <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '500' }}>Name:</Text>
+              <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '500' }}>
+                Name:
+              </Text>
             </View>
-            <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '700' }}>Rahul Sharma</Text>
+            <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '700' }}>
+              {employeeName}
+            </Text>
           </View>
 
           <View
@@ -125,9 +241,13 @@ const Dashboard = ({ navigate }) => {
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <FontAwesome name="briefcase" size={14} color="#94a3b8" />
-              <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '500' }}>Designation:</Text>
+              <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '500' }}>
+                Designation:
+              </Text>
             </View>
-            <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '700' }}>Software Engineer</Text>
+            <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '700' }}>
+              {designation}
+            </Text>
           </View>
 
           <View
@@ -140,13 +260,16 @@ const Dashboard = ({ navigate }) => {
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <FontAwesome name="calendar-o" size={14} color="#94a3b8" />
-              <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '500' }}>Date:</Text>
+              <Text style={{ color: '#94a3b8', fontSize: 13, fontWeight: '500' }}>
+                Date:
+              </Text>
             </View>
-            <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '700' }}>{formattedDate}</Text>
+            <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '700' }}>
+              {formattedDate}
+            </Text>
           </View>
         </View>
 
-        {/* 3. Punch Action Blue Box */}
         <View
           style={{
             backgroundColor: '#070e24',
@@ -166,8 +289,16 @@ const Dashboard = ({ navigate }) => {
           <Text style={{ color: '#ffffff', fontSize: 16, fontWeight: 'bold' }}>
             Today's Attendance
           </Text>
-          <Text style={{ color: '#94a3b8', fontSize: 12, marginTop: 4, marginBottom: 14 }}>
-            Punch In / Out using Office QR
+          <Text
+            style={{
+              color: '#38bdf8',
+              fontSize: 12,
+              fontWeight: '600',
+              marginTop: 4,
+              marginBottom: 14,
+            }}
+          >
+            Status: {todayStatus}
           </Text>
           <TouchableOpacity
             style={{
@@ -180,17 +311,16 @@ const Dashboard = ({ navigate }) => {
               alignItems: 'center',
               gap: 10,
             }}
-            onPress={() => handleNav('/qrcode')}
+            onPress={() => handleNav('/qrscan')}
             activeOpacity={0.8}
           >
             <FontAwesome name="qrcode" size={18} color="#ffffff" />
             <Text style={{ color: '#ffffff', fontSize: 14, fontWeight: 'bold' }}>
-              Scan QR Code
+              Scan Office QR Code
             </Text>
           </TouchableOpacity>
         </View>
 
-        {/* 4. Section Title */}
         <Text
           style={{
             fontSize: 16,
@@ -200,121 +330,119 @@ const Dashboard = ({ navigate }) => {
             letterSpacing: -0.3,
           }}
         >
-          My Monthly Overview
+          My Attendance Overview
         </Text>
 
-        {/* 5. 4 Metric Blue Boxes with Icons */}
-        <View
-          style={{
-            flexDirection: 'row',
-            flexWrap: 'wrap',
-            justifyContent: 'space-between',
-            rowGap: 12,
-          }}
-        >
-          {/* Box 1: Working Days */}
+        {loading ? (
+          <ActivityIndicator size="large" color="#070e24" style={{ marginVertical: 20 }} />
+        ) : (
           <View
             style={{
-              backgroundColor: '#070e24',
-              width: '48%',
-              minHeight: 110,
-              borderRadius: 16,
-              padding: 16,
+              flexDirection: 'row',
+              flexWrap: 'wrap',
               justifyContent: 'space-between',
-              borderWidth: 1,
-              borderColor: '#1e293b',
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.15,
-              shadowRadius: 4,
-              elevation: 3,
+              rowGap: 12,
             }}
           >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 12, fontWeight: '600', color: '#94a3b8' }}>Working Days</Text>
-              <FontAwesome name="calendar-check-o" size={16} color="#94a3b8" />
+            <View
+              style={{
+                backgroundColor: '#070e24',
+                width: '48%',
+                minHeight: 110,
+                borderRadius: 16,
+                padding: 16,
+                justifyContent: 'space-between',
+                borderWidth: 1,
+                borderColor: '#1e293b',
+                elevation: 3,
+              }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: '#94a3b8' }}>
+                  Total Logs
+                </Text>
+                <FontAwesome name="calendar-check-o" size={16} color="#94a3b8" />
+              </View>
+              <Text style={{ fontSize: 30, fontWeight: 'bold', color: '#ffffff' }}>
+                {stats.totalLogs}
+              </Text>
             </View>
-            <Text style={{ fontSize: 30, fontWeight: 'bold', color: '#ffffff' }}>22</Text>
-          </View>
 
-          {/* Box 2: Present Days */}
-          <View
-            style={{
-              backgroundColor: '#070e24',
-              width: '48%',
-              minHeight: 110,
-              borderRadius: 16,
-              padding: 16,
-              justifyContent: 'space-between',
-              borderWidth: 1,
-              borderColor: '#1e293b',
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.15,
-              shadowRadius: 4,
-              elevation: 3,
-            }}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 12, fontWeight: '600', color: '#94a3b8' }}>Present Days</Text>
-              <FontAwesome name="check-circle" size={16} color="#34d399" />
+            <View
+              style={{
+                backgroundColor: '#070e24',
+                width: '48%',
+                minHeight: 110,
+                borderRadius: 16,
+                padding: 16,
+                justifyContent: 'space-between',
+                borderWidth: 1,
+                borderColor: '#1e293b',
+                elevation: 3,
+              }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: '#94a3b8' }}>
+                  Present Days
+                </Text>
+                <FontAwesome name="check-circle" size={16} color="#34d399" />
+              </View>
+              <Text style={{ fontSize: 30, fontWeight: 'bold', color: '#34d399' }}>
+                {stats.presentDays}
+              </Text>
             </View>
-            <Text style={{ fontSize: 30, fontWeight: 'bold', color: '#34d399' }}>18</Text>
-          </View>
 
-          {/* Box 3: Late Arrivals */}
-          <View
-            style={{
-              backgroundColor: '#070e24',
-              width: '48%',
-              minHeight: 110,
-              borderRadius: 16,
-              padding: 16,
-              justifyContent: 'space-between',
-              borderWidth: 1,
-              borderColor: '#1e293b',
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.15,
-              shadowRadius: 4,
-              elevation: 3,
-            }}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 12, fontWeight: '600', color: '#94a3b8' }}>Late Arrivals</Text>
-              <FontAwesome name="clock-o" size={16} color="#fbbf24" />
+            <View
+              style={{
+                backgroundColor: '#070e24',
+                width: '48%',
+                minHeight: 110,
+                borderRadius: 16,
+                padding: 16,
+                justifyContent: 'space-between',
+                borderWidth: 1,
+                borderColor: '#1e293b',
+                elevation: 3,
+              }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: '#94a3b8' }}>
+                  Late Arrivals
+                </Text>
+                <FontAwesome name="clock-o" size={16} color="#fbbf24" />
+              </View>
+              <Text style={{ fontSize: 30, fontWeight: 'bold', color: '#fbbf24' }}>
+                {stats.lateArrivals}
+              </Text>
             </View>
-            <Text style={{ fontSize: 30, fontWeight: 'bold', color: '#fbbf24' }}>1</Text>
-          </View>
 
-          {/* Box 4: WFH Pending */}
-          <View
-            style={{
-              backgroundColor: '#070e24',
-              width: '48%',
-              minHeight: 110,
-              borderRadius: 16,
-              padding: 16,
-              justifyContent: 'space-between',
-              borderWidth: 1,
-              borderColor: '#1e293b',
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.15,
-              shadowRadius: 4,
-              elevation: 3,
-            }}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={{ fontSize: 12, fontWeight: '600', color: '#94a3b8' }}>WFH Pending</Text>
-              <FontAwesome name="home" size={16} color="#22d3ee" />
+            <View
+              style={{
+                backgroundColor: '#070e24',
+                width: '48%',
+                minHeight: 110,
+                borderRadius: 16,
+                padding: 16,
+                justifyContent: 'space-between',
+                borderWidth: 1,
+                borderColor: '#1e293b',
+                elevation: 3,
+              }}
+            >
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                <Text style={{ fontSize: 12, fontWeight: '600', color: '#94a3b8' }}>
+                  WFH Pending
+                </Text>
+                <FontAwesome name="home" size={16} color="#22d3ee" />
+              </View>
+              <Text style={{ fontSize: 30, fontWeight: 'bold', color: '#22d3ee' }}>
+                {stats.wfhPending}
+              </Text>
             </View>
-            <Text style={{ fontSize: 30, fontWeight: 'bold', color: '#22d3ee' }}>1</Text>
           </View>
-        </View>
+        )}
       </ScrollView>
 
-      {/* 6. Mobile Slide-out Drawer with FontAwesome Icons */}
       <Modal
         visible={isSidebarOpen}
         animationType="fade"
@@ -348,7 +476,6 @@ const Dashboard = ({ navigate }) => {
             }}
           >
             <View>
-              {/* Drawer Header */}
               <View
                 style={{
                   flexDirection: 'row',
@@ -359,13 +486,14 @@ const Dashboard = ({ navigate }) => {
                   borderBottomColor: '#1e293b',
                 }}
               >
-                <Text style={{ color: '#ffffff', fontSize: 18, fontWeight: 'bold' }}>Navigation</Text>
+                <Text style={{ color: '#ffffff', fontSize: 18, fontWeight: 'bold' }}>
+                  VorldX Menu
+                </Text>
                 <TouchableOpacity onPress={() => setIsSidebarOpen(false)}>
                   <FontAwesome name="times" size={20} color="#94a3b8" />
                 </TouchableOpacity>
               </View>
 
-              {/* Employee Avatar */}
               <View
                 style={{
                   flexDirection: 'row',
@@ -386,17 +514,18 @@ const Dashboard = ({ navigate }) => {
                     justifyContent: 'center',
                   }}
                 >
-                  <Text style={{ color: '#070e24', fontWeight: 'bold', fontSize: 15 }}>RS</Text>
+                  <Text style={{ color: '#070e24', fontWeight: 'bold', fontSize: 15 }}>
+                    {initials || 'VX'}
+                  </Text>
                 </View>
                 <View style={{ marginLeft: 12 }}>
                   <Text style={{ color: '#ffffff', fontSize: 15, fontWeight: '600' }}>
-                    Rahul Sharma
+                    {employeeName}
                   </Text>
-                  <Text style={{ color: '#94a3b8', fontSize: 12 }}>VX-101</Text>
+                  <Text style={{ color: '#94a3b8', fontSize: 12 }}>{employeeId}</Text>
                 </View>
               </View>
 
-              {/* Drawer Menu Links */}
               <View style={{ gap: 8 }}>
                 <TouchableOpacity
                   style={{
@@ -425,11 +554,11 @@ const Dashboard = ({ navigate }) => {
                     paddingHorizontal: 12,
                     borderRadius: 8,
                   }}
-                  onPress={() => handleNav('/qrcode')}
+                  onPress={() => handleNav('/qrscan')}
                 >
                   <FontAwesome name="qrcode" size={18} color="#94a3b8" style={{ width: 20 }} />
                   <Text style={{ color: '#94a3b8', fontSize: 15, fontWeight: '500' }}>
-                    QR Attendance
+                    Scan QR Attendance
                   </Text>
                 </TouchableOpacity>
 
@@ -469,7 +598,6 @@ const Dashboard = ({ navigate }) => {
               </View>
             </View>
 
-            {/* Logout */}
             <TouchableOpacity
               style={{
                 flexDirection: 'row',
@@ -479,7 +607,11 @@ const Dashboard = ({ navigate }) => {
                 borderTopColor: '#1e293b',
                 paddingTop: 16,
               }}
-              onPress={() => handleNav('/')}
+              onPress={() => {
+                setIsSidebarOpen(false);
+                if (onLogout) onLogout();
+                else handleNav('/');
+              }}
             >
               <FontAwesome name="sign-out" size={18} color="#ef4444" style={{ width: 20 }} />
               <Text style={{ color: '#ef4444', fontSize: 15, fontWeight: '600' }}>

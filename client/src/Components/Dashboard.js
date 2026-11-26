@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState, useMemo } from "react";
 import Calendar from "react-calendar";
 import "react-calendar/dist/Calendar.css";
@@ -15,7 +14,7 @@ import {
   Legend,
 } from "recharts";
 
-const API_URL = "http://localhost:5000";
+const API_URL = process.env.REACT_APP_API_URL || "http://localhost:5000";
 const LATE_AFTER_MINUTES = 9 * 60 + 30;
 
 const getToday = () =>
@@ -115,7 +114,6 @@ const Dashboard = () => {
     return hours * 60 + minutes > LATE_AFTER_MINUTES;
   }).length;
 
-  // Build the bar graph from actual attendance records.
   const attendanceChartData = useMemo(() => {
     const grouped = {};
 
@@ -162,10 +160,12 @@ const Dashboard = () => {
       day: "numeric",
     });
 
-  // Read the logged-in user's details if the login page saved them.
   const loggedInUser = useMemo(() => {
     try {
-      return JSON.parse(localStorage.getItem("loggedInUser") || "null");
+      const rawUser =
+        localStorage.getItem("vorldx_user") ||
+        localStorage.getItem("loggedInUser");
+      return rawUser ? JSON.parse(rawUser) : null;
     } catch {
       return null;
     }
@@ -208,7 +208,6 @@ const Dashboard = () => {
           </h1>
         </div>
 
-        {/* Employee information */}
         <div className="bg-slate-50 border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-slate-700 text-sm">
           <div>
             <span className="font-semibold text-slate-900">
@@ -243,7 +242,6 @@ const Dashboard = () => {
           <p className="text-sm text-red-600">{apiError}</p>
         )}
 
-        {/* Dashboard cards - original colors preserved */}
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {cards.map((card) => (
             <div
@@ -262,8 +260,7 @@ const Dashboard = () => {
           ))}
         </div>
 
-        {/* Bar graph on the left and calendar on the right */}
-        <div className="grid grid-cols-2 lg:grid-cols-2 gap-6 mt-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-4">
           <div className="bg-white rounded-xl shadow p-5 min-w-0">
             <h2 className="text-lg font-semibold mb-4">
               Attendance Overview
@@ -302,18 +299,14 @@ const Dashboard = () => {
                   : "No attendance records available yet."}
               </p>
             )}
-            
           </div>
-           <div className="bg-white rounded-xl shadow p-5 min-w-0 flex justify-end" >
-            
 
+          <div className="bg-white rounded-xl shadow p-5 min-w-0 flex justify-center lg:justify-end">
             <Calendar
               onChange={setSelectedDate}
               value={selectedDate}
             />
-
           </div>
-          
         </div>
       </main>
     </div>

@@ -1,8 +1,7 @@
-
 import React, { useEffect, useState } from "react";
 import SideBar from "./Sidebar";
 
-const API_URL = "http://localhost:5000";
+const API_URL = process.env.REACT_APP_API_URL || "http://localhost:5000";
 
 const WfhRequests = () => {
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
@@ -12,7 +11,6 @@ const WfhRequests = () => {
   const [error, setError] = useState("");
   const [updatingId, setUpdatingId] = useState(null);
 
-  // Fetch WFH requests from backend
   const fetchRequests = async () => {
     try {
       setError("");
@@ -32,12 +30,12 @@ const WfhRequests = () => {
           empId: item.employeeId,
           name: item.employeeName || "Unknown Employee",
           role: item.designation || "Employee",
-          eligibility: item.eligibility || "Not available",
+          eligibility: item.eligibility || "Eligible",
           eligible: item.eligible ?? true,
         }))
       );
     } catch (err) {
-      setError("Backend connect nahi ho raha. Server check karo.");
+      setError("Unable to connect to the backend server. Please check port 5000.");
     } finally {
       setLoading(false);
     }
@@ -47,7 +45,6 @@ const WfhRequests = () => {
     fetchRequests();
   }, []);
 
-  // Approve / Reject and save to database
   const handleStatusChange = async (id, newStatus) => {
     try {
       setUpdatingId(id);

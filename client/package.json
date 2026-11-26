@@ -17,6 +17,7 @@
     "@tailwindcss/cli": "^4.3.3",
     "@tailwindcss/postcss": "^4.3.3",
     "get-user-locale": "^3.0.0",
+    "lucide-react": "^1.80.0",
     "memoize": "^10.2.0",
     "postcss": "^8.5.30",
     "qrcode.react": "^4.2.0",

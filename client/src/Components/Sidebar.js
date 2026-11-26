@@ -1,8 +1,9 @@
 import React from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 const Sidebar = ({ isExpanded, setIsExpanded }) => {
   const location = useLocation();
+  const navigate = useNavigate();
 
   const menuItems = [
     { title: "Dashboard", path: "/dashboard", icon: "fa-brands fa-dashcube" },
@@ -13,13 +14,18 @@ const Sidebar = ({ isExpanded, setIsExpanded }) => {
     { title: "Office QR Screen", path: "/qrcode", icon: "fa-solid fa-qrcode" },
   ];
 
+  const handleLogout = () => {
+    localStorage.removeItem("vorldx_user");
+    localStorage.removeItem("loggedInUser");
+    navigate("/login");
+  };
+
   return (
     <aside
       className={`bg-blue-950 min-h-screen h-screen sticky top-0 left-0 z-50 flex flex-col shadow-xl select-none transition-all duration-300 ease-in-out shrink-0 ${
         isExpanded ? "w-[240px] px-3 py-4" : "w-[68px] px-2 py-4"
       }`}
     >
-      {/* Top Header: Hamburger & Toggle Button */}
       <div className={`flex items-center mb-4 ${isExpanded ? "justify-between px-2" : "justify-center"}`}>
         {isExpanded && (
           <Link
@@ -44,7 +50,6 @@ const Sidebar = ({ isExpanded, setIsExpanded }) => {
         </button>
       </div>
 
-      {/* Navigation Links */}
       <nav className="flex-1 flex flex-col justify-between overflow-x-visible overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
         <ul className="flex flex-col gap-2">
           {menuItems.map((item, index) => {
@@ -70,7 +75,6 @@ const Sidebar = ({ isExpanded, setIsExpanded }) => {
                     }`}
                   ></i>
 
-                  {/* Expanded hone par inline text */}
                   {isExpanded && (
                     <span className="whitespace-nowrap text-sm font-medium transition-opacity duration-200">
                       {item.title}
@@ -78,12 +82,9 @@ const Sidebar = ({ isExpanded, setIsExpanded }) => {
                   )}
                 </Link>
 
-                {/* Hover Tooltip (Sirf jab sidebar collapsed/chhota ho) */}
                 {!isExpanded && (
                   <div className="absolute left-[74px] top-1/2 -translate-y-1/2 hidden group-hover:flex items-center z-50 pointer-events-none">
-                    {/* Tooltip Arrow */}
                     <div className="w-2 h-2 bg-slate-900 rotate-45 -mr-1"></div>
-                    {/* Tooltip Content */}
                     <span className="bg-slate-900 text-white text-xs font-medium px-3 py-1.5 rounded-md shadow-xl border border-white/10 whitespace-nowrap">
                       {item.title}
                     </span>
@@ -94,11 +95,11 @@ const Sidebar = ({ isExpanded, setIsExpanded }) => {
           })}
         </ul>
 
-        {/* Logout Button with Tooltip */}
         <div className="pt-3 border-t border-white/10 mt-2 relative group">
-          <Link
-            to="/login"
-            className={`rounded-xl text-rose-300 hover:bg-rose-500/10 hover:text-rose-200 transition flex items-center ${
+          <button
+            type="button"
+            onClick={handleLogout}
+            className={`w-full rounded-xl text-rose-300 hover:bg-rose-500/10 hover:text-rose-200 transition flex items-center cursor-pointer ${
               isExpanded
                 ? "flex-row gap-3.5 px-3 py-2.5 justify-start"
                 : "justify-center p-2.5"
@@ -114,9 +115,8 @@ const Sidebar = ({ isExpanded, setIsExpanded }) => {
                 Logout
               </span>
             )}
-          </Link>
+          </button>
 
-          {/* Logout Tooltip */}
           {!isExpanded && (
             <div className="absolute left-[74px] top-1/2 -translate-y-1/2 hidden group-hover:flex items-center z-50 pointer-events-none">
               <div className="w-2 h-2 bg-slate-900 rotate-45 -mr-1"></div>

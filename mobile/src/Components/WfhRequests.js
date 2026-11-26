@@ -1,61 +1,111 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
   ScrollView,
   TouchableOpacity,
   SafeAreaView,
+  Modal,
+  TextInput,
+  Alert,
+  ActivityIndicator,
 } from 'react-native';
 import { FontAwesome } from '@expo/vector-icons';
 
-const WfhHistory = ({ navigate }) => {
+const API_URL = 'http://192.168.29.25:5000';
+const WfhHistory = ({ navigate, user }) => {
   const [activeFilter, setActiveFilter] = useState('ALL');
+  const [requests, setRequests] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [wfhDate, setWfhDate] = useState('');
+  const [reason, setReason] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  // Realistic UI Data (State ready for instant display)
-  const historyList = [
-    {
-      id: 'WFH-8091',
-      appliedOn: '24 Oct 2026',
-      wfhDate: '28 Oct 2026',
-      reason: 'Server maintenance and home fiber setup upgrade.',
-      status: 'Pending',
-      managerNote: 'Under review by Tech Lead',
-    },
-    {
-      id: 'WFH-8042',
-      appliedOn: '18 Oct 2026',
-      wfhDate: '20 Oct 2026',
-      reason: 'Doctor appointment scheduled post lunch.',
-      status: 'Approved',
-      managerNote: 'Approved. Ensure attendance on daily standup.',
-    },
-    {
-      id: 'WFH-7910',
-      appliedOn: '02 Oct 2026',
-      wfhDate: '06 Oct 2026',
-      reason: 'Personal work and transit delay.',
-      status: 'Rejected',
-      managerNote: 'Critical client demo scheduled in office.',
-    },
-    {
-      id: 'WFH-7622',
-      appliedOn: '15 Sep 2026',
-      wfhDate: '18 Sep 2026',
-      reason: 'Severe weather alert and waterlogging in area.',
-      status: 'Approved',
-      managerNote: 'Stay safe. Log active hours on portal.',
-    },
-  ];
+  const employeeId = user?.employeeId || 'EMP-102';
+  const employeeName = user?.name || 'Rohan Verma (Sample)';
+  const isEligible = user?.wfhEligible !== false;
 
-  // Filtering
-  const filteredList = historyList.filter((item) => {
+  const fetchWfhRequests = useCallback(async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/wfh`);
+      if (response.ok) {
+        const data = await response.json();
+        const myRequests = Array.isArray(data)
+          ? data.filter(
+              (item) =>
+                (item.employeeId || '').toUpperCase() ===
+                employeeId.toUpperCase()
+            )
+          : [];
+        setRequests(myRequests);
+      }
+    } catch (error) {
+      Alert.alert('Connection Error', 'Unable to sync WFH requests with server.');
+    } finally {
+      setLoading(false);
+    }
+  }, [employeeId]);
+
+  useEffect(() => {
+    fetchWfhRequests();
+  }, [fetchWfhRequests]);
+
+  const handleSubmitWfh = async () => {
+    if (!wfhDate.trim() || !reason.trim()) {
+      Alert.alert('Required', 'Please enter target date (YYYY-MM-DD) and reason.');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const response = await fetch(`${API_URL}/api/wfh`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employeeId,
+          employeeName,
+          designation: user?.designation || 'Associate',
+          date: wfhDate.trim(),
+          reason: reason.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to submit WFH request.');
+      }
+
+      setWfhDate('');
+      setReason('');
+      setIsModalOpen(false);
+      await fetchWfhRequests();
+      Alert.alert('Submitted', 'WFH request sent to HR for approval.');
+    } catch (error) {
+      Alert.alert('Error', error.message || 'Could not submit request.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const filteredList = requests.filter((item) => {
     if (activeFilter === 'ALL') return true;
-    return item.status.toUpperCase() === activeFilter;
+    return (item.status || '').toUpperCase() === activeFilter;
   });
+
+  const approvedCount = requests.filter(
+    (i) => (i.status || '').toLowerCase() === 'approved'
+  ).length;
+  const pendingCount = requests.filter(
+    (i) => (i.status || '').toLowerCase() === 'pending'
+  ).length;
+  const rejectedCount = requests.filter(
+    (i) => (i.status || '').toLowerCase() === 'rejected'
+  ).length;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#ffffff' }}>
-      {/* 1. Header with Back Button */}
       <View
         style={{
           flexDirection: 'row',
@@ -82,7 +132,24 @@ const WfhHistory = ({ navigate }) => {
         <Text style={{ color: '#070e24', fontSize: 18, fontWeight: 'bold' }}>
           WFH Requests
         </Text>
-        <View style={{ width: 38 }} />
+        <TouchableOpacity
+          onPress={() => setIsModalOpen(true)}
+          disabled={!isEligible}
+          style={{
+            paddingHorizontal: 10,
+            paddingVertical: 8,
+            borderRadius: 8,
+            backgroundColor: isEligible ? '#0284c7' : '#94a3b8',
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 4,
+          }}
+        >
+          <FontAwesome name="plus" size={12} color="#ffffff" />
+          <Text style={{ color: '#ffffff', fontSize: 12, fontWeight: 'bold' }}>
+            Apply
+          </Text>
+        </TouchableOpacity>
       </View>
 
       <ScrollView
@@ -90,7 +157,6 @@ const WfhHistory = ({ navigate }) => {
         contentContainerStyle={{ padding: 16, paddingBottom: 35 }}
         showsVerticalScrollIndicator={false}
       >
-        {/* 2. Top Policy Status Box */}
         <View
           style={{
             backgroundColor: '#070e24',
@@ -110,19 +176,18 @@ const WfhHistory = ({ navigate }) => {
                 width: 10,
                 height: 10,
                 borderRadius: 5,
-                backgroundColor: '#34d399',
+                backgroundColor: isEligible ? '#34d399' : '#ef4444',
               }}
             />
             <Text style={{ color: '#ffffff', fontSize: 13, fontWeight: '600' }}>
-              Policy: Eligible
+              Policy: {isEligible ? 'Eligible' : 'Office Only'}
             </Text>
           </View>
           <Text style={{ color: '#38bdf8', fontSize: 12, fontWeight: 'bold' }}>
-            2/4 Left this month
+            {Math.max(0, 4 - approvedCount)}/4 Left this month
           </Text>
         </View>
 
-        {/* 3. Metric 4-Box Summary Grid */}
         <View
           style={{
             flexDirection: 'row',
@@ -132,7 +197,6 @@ const WfhHistory = ({ navigate }) => {
             marginBottom: 18,
           }}
         >
-          {/* Total */}
           <View
             style={{
               backgroundColor: '#070e24',
@@ -143,13 +207,21 @@ const WfhHistory = ({ navigate }) => {
               borderColor: '#1e293b',
             }}
           >
-            <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '500' }}>Applied</Text>
-            <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#ffffff', marginTop: 2 }}>
-              {historyList.length}
+            <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '500' }}>
+              Applied
+            </Text>
+            <Text
+              style={{
+                fontSize: 22,
+                fontWeight: 'bold',
+                color: '#ffffff',
+                marginTop: 2,
+              }}
+            >
+              {requests.length}
             </Text>
           </View>
 
-          {/* Approved */}
           <View
             style={{
               backgroundColor: '#070e24',
@@ -160,13 +232,21 @@ const WfhHistory = ({ navigate }) => {
               borderColor: '#1e293b',
             }}
           >
-            <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '500' }}>Approved</Text>
-            <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#34d399', marginTop: 2 }}>
-              {historyList.filter((i) => i.status === 'Approved').length}
+            <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '500' }}>
+              Approved
+            </Text>
+            <Text
+              style={{
+                fontSize: 22,
+                fontWeight: 'bold',
+                color: '#34d399',
+                marginTop: 2,
+              }}
+            >
+              {approvedCount}
             </Text>
           </View>
 
-          {/* Pending */}
           <View
             style={{
               backgroundColor: '#070e24',
@@ -177,13 +257,21 @@ const WfhHistory = ({ navigate }) => {
               borderColor: '#1e293b',
             }}
           >
-            <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '500' }}>Review</Text>
-            <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#fbbf24', marginTop: 2 }}>
-              {historyList.filter((i) => i.status === 'Pending').length}
+            <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '500' }}>
+              Pending
+            </Text>
+            <Text
+              style={{
+                fontSize: 22,
+                fontWeight: 'bold',
+                color: '#fbbf24',
+                marginTop: 2,
+              }}
+            >
+              {pendingCount}
             </Text>
           </View>
 
-          {/* Rejected */}
           <View
             style={{
               backgroundColor: '#070e24',
@@ -194,14 +282,22 @@ const WfhHistory = ({ navigate }) => {
               borderColor: '#1e293b',
             }}
           >
-            <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '500' }}>Rejected</Text>
-            <Text style={{ fontSize: 22, fontWeight: 'bold', color: '#ef4444', marginTop: 2 }}>
-              {historyList.filter((i) => i.status === 'Rejected').length}
+            <Text style={{ fontSize: 11, color: '#94a3b8', fontWeight: '500' }}>
+              Rejected
+            </Text>
+            <Text
+              style={{
+                fontSize: 22,
+                fontWeight: 'bold',
+                color: '#ef4444',
+                marginTop: 2,
+              }}
+            >
+              {rejectedCount}
             </Text>
           </View>
         </View>
 
-        {/* 4. Filter Buttons */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -236,102 +332,208 @@ const WfhHistory = ({ navigate }) => {
           })}
         </ScrollView>
 
-        {/* 5. Request Records List (Dark Blue Boxes) */}
-        <View style={{ gap: 12 }}>
-          {filteredList.map((item) => {
-            const isApp = item.status === 'Approved';
-            const isRej = item.status === 'Rejected';
-            const badgeColor = isApp ? '#34d399' : isRej ? '#ef4444' : '#fbbf24';
+        {loading ? (
+          <ActivityIndicator size="large" color="#070e24" style={{ marginTop: 24 }} />
+        ) : filteredList.length === 0 ? (
+          <Text style={{ color: '#64748b', textAlign: 'center', marginTop: 24 }}>
+            No WFH requests found. Tap Apply to submit a new request.
+          </Text>
+        ) : (
+          <View style={{ gap: 12 }}>
+            {filteredList.map((item, idx) => {
+              const status = item.status || 'Pending';
+              const isApp = status === 'Approved';
+              const isRej = status === 'Rejected';
+              const badgeColor = isApp
+                ? '#34d399'
+                : isRej
+                ? '#ef4444'
+                : '#fbbf24';
 
-            return (
-              <View
-                key={item.id}
-                style={{
-                  backgroundColor: '#070e24',
-                  borderRadius: 16,
-                  padding: 16,
-                  borderWidth: 1,
-                  borderColor: '#1e293b',
-                  shadowColor: '#000',
-                  shadowOffset: { width: 0, height: 2 },
-                  shadowOpacity: 0.15,
-                  shadowRadius: 4,
-                  elevation: 3,
-                }}
-              >
-                {/* Top Row: ID & Status */}
+              return (
                 <View
+                  key={item._id || idx}
                   style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    marginBottom: 8,
-                  }}
-                >
-                  <Text style={{ color: '#38bdf8', fontSize: 12, fontWeight: 'bold' }}>
-                    {item.id}
-                  </Text>
-                  <View
-                    style={{
-                      borderWidth: 1,
-                      borderColor: badgeColor,
-                      paddingVertical: 2,
-                      paddingHorizontal: 8,
-                      borderRadius: 6,
-                    }}
-                  >
-                    <Text style={{ color: badgeColor, fontSize: 11, fontWeight: '700' }}>
-                      {item.status}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* Dates */}
-                <Text style={{ color: '#ffffff', fontSize: 15, fontWeight: 'bold' }}>
-                  Target Date: {item.wfhDate}
-                </Text>
-                <Text style={{ color: '#94a3b8', fontSize: 11, marginTop: 2 }}>
-                  Applied: {item.appliedOn}
-                </Text>
-
-                {/* Reason */}
-                <Text
-                  style={{
-                    color: '#cbd5e1',
-                    fontSize: 12,
-                    marginTop: 8,
-                    lineHeight: 18,
-                  }}
-                >
-                  <Text style={{ fontWeight: 'bold', color: '#94a3b8' }}>Reason: </Text>
-                  {item.reason}
-                </Text>
-
-                {/* Manager Remark */}
-                <View
-                  style={{
-                    marginTop: 10,
-                    backgroundColor: '#0c1533',
-                    padding: 8,
-                    borderRadius: 8,
+                    backgroundColor: '#070e24',
+                    borderRadius: 16,
+                    padding: 16,
                     borderWidth: 1,
                     borderColor: '#1e293b',
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    gap: 6,
+                    elevation: 3,
                   }}
                 >
-                  <FontAwesome name="commenting-o" size={12} color="#94a3b8" />
-                  <Text style={{ color: '#94a3b8', fontSize: 11, flex: 1 }}>
-                    <Text style={{ fontWeight: 'bold', color: '#e2e8f0' }}>Note: </Text>
-                    {item.managerNote}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: 8,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: '#38bdf8',
+                        fontSize: 12,
+                        fontWeight: 'bold',
+                      }}
+                    >
+                      {item.employeeId}
+                    </Text>
+                    <View
+                      style={{
+                        borderWidth: 1,
+                        borderColor: badgeColor,
+                        paddingVertical: 2,
+                        paddingHorizontal: 8,
+                        borderRadius: 6,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: badgeColor,
+                          fontSize: 11,
+                          fontWeight: '700',
+                        }}
+                      >
+                        {status}
+                      </Text>
+                    </View>
+                  </View>
+
+                  <Text
+                    style={{
+                      color: '#ffffff',
+                      fontSize: 15,
+                      fontWeight: 'bold',
+                    }}
+                  >
+                    Target Date: {item.date}
+                  </Text>
+
+                  <Text
+                    style={{
+                      color: '#cbd5e1',
+                      fontSize: 12,
+                      marginTop: 8,
+                      lineHeight: 18,
+                    }}
+                  >
+                    <Text style={{ fontWeight: 'bold', color: '#94a3b8' }}>
+                      Reason:{' '}
+                    </Text>
+                    {item.reason}
                   </Text>
                 </View>
-              </View>
-            );
-          })}
-        </View>
+              );
+            })}
+          </View>
+        )}
       </ScrollView>
+
+      <Modal
+        visible={isModalOpen}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setIsModalOpen(false)}
+      >
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(0,0,0,0.6)',
+            justifyContent: 'center',
+            padding: 20,
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: '#070e24',
+              borderRadius: 16,
+              padding: 20,
+              borderWidth: 1,
+              borderColor: '#1e293b',
+              gap: 14,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: '#ffffff', fontSize: 17, fontWeight: 'bold' }}>
+                Apply for WFH
+              </Text>
+              <TouchableOpacity onPress={() => setIsModalOpen(false)}>
+                <FontAwesome name="times" size={18} color="#94a3b8" />
+              </TouchableOpacity>
+            </View>
+
+            <View style={{ gap: 6 }}>
+              <Text style={{ color: '#cbd5e1', fontSize: 12 }}>
+                WFH Date (YYYY-MM-DD)
+              </Text>
+              <TextInput
+                value={wfhDate}
+                onChangeText={setWfhDate}
+                placeholder="e.g. 2026-11-28"
+                placeholderTextColor="#64748b"
+                style={{
+                  backgroundColor: '#0f172a',
+                  borderWidth: 1,
+                  borderColor: '#334155',
+                  borderRadius: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  color: '#ffffff',
+                }}
+              />
+            </View>
+
+            <View style={{ gap: 6 }}>
+              <Text style={{ color: '#cbd5e1', fontSize: 12 }}>Reason</Text>
+              <TextInput
+                value={reason}
+                onChangeText={setReason}
+                placeholder="Enter reason for WFH request..."
+                placeholderTextColor="#64748b"
+                multiline
+                numberOfLines={3}
+                style={{
+                  backgroundColor: '#0f172a',
+                  borderWidth: 1,
+                  borderColor: '#334155',
+                  borderRadius: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  color: '#ffffff',
+                  textAlignVertical: 'top',
+                }}
+              />
+            </View>
+
+            <TouchableOpacity
+              disabled={submitting}
+              onPress={handleSubmitWfh}
+              style={{
+                backgroundColor: '#10b981',
+                paddingVertical: 12,
+                borderRadius: 8,
+                alignItems: 'center',
+                marginTop: 4,
+              }}
+            >
+              {submitting ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <Text style={{ color: '#ffffff', fontWeight: 'bold', fontSize: 14 }}>
+                  Submit WFH Request
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 };

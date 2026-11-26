@@ -1,17 +1,127 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
+
+const API_URL = 'http://192.168.29.25:5000';
 
 const Login = ({ onLoginSuccess }) => {
+  const [mode, setMode] = useState('login');
   const [empId, setEmpId] = useState('');
   const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [otp, setOtp] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const handleLogin = () => {
+  const handleLogin = async () => {
     if (!empId.trim() || !password.trim()) {
-      Alert.alert('Required', 'Please enter your Employee ID and Password');
+      Alert.alert('Required', 'Please enter your Employee ID and Password.');
       return;
     }
-    if (onLoginSuccess) {
-      onLoginSuccess({ empId, password });
+
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/api/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employeeId: empId.trim().toUpperCase(),
+          password: password.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Invalid Employee ID or password.');
+      }
+
+      if (onLoginSuccess) {
+        onLoginSuccess(data.employee || data.user);
+      }
+    } catch (error) {
+      Alert.alert(
+        'Login Failed',
+        error.message || 'Unable to connect to backend server.'
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRegisterDemo = async () => {
+    if (!empId.trim() || !name.trim() || !email.trim() || !password.trim()) {
+      Alert.alert('Required', 'Please fill Employee ID, Name, Demo Email, and Password.');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/api/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employeeId: empId.trim().toUpperCase(),
+          name: name.trim(),
+          email: email.trim(),
+          password: password.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Registration failed.');
+      }
+
+      Alert.alert(
+        'Demo OTP Sent',
+        'Simulated verification initiated. Enter demo OTP 123456 to verify.'
+      );
+      setOtp('123456');
+      setMode('otp');
+    } catch (error) {
+      Alert.alert('Error', error.message || 'Could not initiate verification.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    if (!empId.trim() || !otp.trim()) {
+      Alert.alert('Required', 'Enter Employee ID and Demo OTP (123456).');
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await fetch(`${API_URL}/api/verify-otp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          employeeId: empId.trim().toUpperCase(),
+          otp: otp.trim(),
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Invalid demo OTP.');
+      }
+
+      Alert.alert('Verified', 'Account verified! You can now log in.');
+      setMode('login');
+    } catch (error) {
+      Alert.alert('Verification Failed', error.message || 'Invalid OTP.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -24,24 +134,24 @@ const Login = ({ onLoginSuccess }) => {
         alignItems: 'center',
         paddingHorizontal: 16,
         paddingVertical: 32,
-        backgroundColor: '#090d16'
+        backgroundColor: '#090d16',
       }}
     >
       <View
         style={{
           width: '100%',
           maxWidth: 450,
-          backgroundColor: 'rgba(0, 0, 0, 0.2)',
-          borderRadius: 12,
+          backgroundColor: 'rgba(15, 23, 42, 0.75)',
+          borderRadius: 16,
           padding: 24,
-          gap: 24,
+          gap: 18,
           borderWidth: 1,
-          borderColor: 'rgba(255, 255, 255, 0.1)',
+          borderColor: 'rgba(56, 189, 248, 0.25)',
           shadowColor: '#000',
           shadowOffset: { width: 0, height: 4 },
           shadowOpacity: 0.3,
           shadowRadius: 8,
-          elevation: 5
+          elevation: 5,
         }}
       >
         <View>
@@ -51,85 +161,288 @@ const Login = ({ onLoginSuccess }) => {
               fontWeight: 'bold',
               fontSize: 22,
               color: '#ffffff',
-              letterSpacing: 0.5
+              letterSpacing: 0.5,
             }}
           >
-            Employee Attendance System
+            VorldX Employee App
+          </Text>
+          <Text
+            style={{
+              textAlign: 'center',
+              fontSize: 12,
+              color: '#38bdf8',
+              marginTop: 4,
+            }}
+          >
+            {mode === 'login'
+              ? 'Sign in with assigned Employee ID'
+              : mode === 'register'
+              ? 'First-Time Employee Account Setup'
+              : 'Simulated OTP Verification (Demo: 123456)'}
           </Text>
         </View>
 
-        <View style={{ flexDirection: 'column', gap: 16 }}>
-          {/* Employee ID */}
-          <View style={{ flexDirection: 'column', gap: 6 }}>
-            <Text style={{ fontSize: 14, fontWeight: '500', color: '#ffffff' }}>
-              EmployeeID
-            </Text>
+        {mode === 'login' && (
+          <View style={{ flexDirection: 'column', gap: 14 }}>
+            <View style={{ flexDirection: 'column', gap: 6 }}>
+              <Text style={{ fontSize: 13, fontWeight: '500', color: '#cbd5e1' }}>
+                Employee ID
+              </Text>
+              <TextInput
+                value={empId}
+                onChangeText={setEmpId}
+                placeholder="e.g. EMP-102"
+                placeholderTextColor="#64748b"
+                autoCapitalize="characters"
+                style={{
+                  width: '100%',
+                  backgroundColor: '#070e24',
+                  borderWidth: 1,
+                  borderColor: '#334155',
+                  borderRadius: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 14,
+                  color: '#ffffff',
+                }}
+              />
+            </View>
+
+            <View style={{ flexDirection: 'column', gap: 6 }}>
+              <Text style={{ fontSize: 13, fontWeight: '500', color: '#cbd5e1' }}>
+                Password
+              </Text>
+              <TextInput
+                value={password}
+                onChangeText={setPassword}
+                placeholder="Enter Password"
+                placeholderTextColor="#64748b"
+                secureTextEntry
+                style={{
+                  width: '100%',
+                  backgroundColor: '#070e24',
+                  borderWidth: 1,
+                  borderColor: '#334155',
+                  borderRadius: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  fontSize: 14,
+                  color: '#ffffff',
+                }}
+              />
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.8}
+              disabled={loading}
+              onPress={handleLogin}
+              style={{
+                width: '100%',
+                marginTop: 6,
+                paddingVertical: 12,
+                borderRadius: 8,
+                backgroundColor: '#0284c7',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              {loading ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <Text style={{ color: '#ffffff', fontSize: 15, fontWeight: 'bold' }}>
+                  Login
+                </Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => {
+                setEmpId('EMP-102');
+                setPassword('1234');
+              }}
+              style={{
+                paddingVertical: 8,
+                borderRadius: 8,
+                borderWidth: 1,
+                borderColor: '#1e293b',
+                backgroundColor: '#070e24',
+                alignItems: 'center',
+              }}
+            >
+              <Text style={{ color: '#94a3b8', fontSize: 12 }}>
+                Fill Demo Employee (EMP-102 / 1234)
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={() => setMode('register')}>
+              <Text
+                style={{
+                  textAlign: 'center',
+                  color: '#38bdf8',
+                  fontSize: 13,
+                  marginTop: 4,
+                }}
+              >
+                First-time user? Register & Verify with Demo OTP
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {mode === 'register' && (
+          <View style={{ flexDirection: 'column', gap: 12 }}>
             <TextInput
               value={empId}
               onChangeText={setEmpId}
-              placeholder="Enter Your Employee ID"
-              placeholderTextColor="#d1d5db"
-              autoCapitalize="none"
+              placeholder="Assigned Employee ID (e.g. EMP-105)"
+              placeholderTextColor="#64748b"
+              autoCapitalize="characters"
               style={{
-                width: '100%',
-                backgroundColor: 'transparent',
+                backgroundColor: '#070e24',
                 borderWidth: 1,
-                borderColor: '#ffffff',
-                borderRadius: 4,
-                paddingHorizontal: 10,
+                borderColor: '#334155',
+                borderRadius: 8,
+                paddingHorizontal: 12,
                 paddingVertical: 10,
                 fontSize: 14,
-                color: '#ffffff'
+                color: '#ffffff',
               }}
             />
-          </View>
 
-          {/* Password */}
-          <View style={{ flexDirection: 'column', gap: 6 }}>
-            <Text style={{ fontSize: 14, fontWeight: '500', color: '#ffffff' }}>
-              Password
-            </Text>
+            <TextInput
+              value={name}
+              onChangeText={setName}
+              placeholder="Full Name (Sample)"
+              placeholderTextColor="#64748b"
+              style={{
+                backgroundColor: '#070e24',
+                borderWidth: 1,
+                borderColor: '#334155',
+                borderRadius: 8,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 14,
+                color: '#ffffff',
+              }}
+            />
+
+            <TextInput
+              value={email}
+              onChangeText={setEmail}
+              placeholder="Demo Email (e.g. demo@vorldx.com)"
+              placeholderTextColor="#64748b"
+              autoCapitalize="none"
+              style={{
+                backgroundColor: '#070e24',
+                borderWidth: 1,
+                borderColor: '#334155',
+                borderRadius: 8,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
+                fontSize: 14,
+                color: '#ffffff',
+              }}
+            />
+
             <TextInput
               value={password}
               onChangeText={setPassword}
-              placeholder="Enter Your Password"
-              placeholderTextColor="#d1d5db"
+              placeholder="Create Password"
+              placeholderTextColor="#64748b"
               secureTextEntry
               style={{
-                width: '100%',
-                backgroundColor: 'transparent',
+                backgroundColor: '#070e24',
                 borderWidth: 1,
-                borderColor: '#ffffff',
-                borderRadius: 4,
-                paddingHorizontal: 10,
+                borderColor: '#334155',
+                borderRadius: 8,
+                paddingHorizontal: 12,
                 paddingVertical: 10,
                 fontSize: 14,
-                color: '#ffffff'
+                color: '#ffffff',
               }}
             />
-          </View>
 
-          {/* Login Button */}
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleLogin}
-            style={{
-              width: '100%',
-              marginTop: 8,
-              paddingVertical: 10,
-              borderRadius: 4,
-              borderWidth: 1,
-              borderColor: '#ffffff',
-              backgroundColor: 'transparent',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            <Text style={{ color: '#ffffff', fontSize: 16, fontWeight: '500' }}>
-              Login
+            <TouchableOpacity
+              disabled={loading}
+              onPress={handleRegisterDemo}
+              style={{
+                paddingVertical: 12,
+                borderRadius: 8,
+                backgroundColor: '#10b981',
+                alignItems: 'center',
+              }}
+            >
+              {loading ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <Text style={{ color: '#ffffff', fontSize: 15, fontWeight: 'bold' }}>
+                  Send Demo OTP
+                </Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={() => setMode('login')}>
+              <Text style={{ textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>
+                Back to Login
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
+
+        {mode === 'otp' && (
+          <View style={{ flexDirection: 'column', gap: 14 }}>
+            <Text style={{ color: '#cbd5e1', fontSize: 13, textAlign: 'center' }}>
+              Enter simulated OTP <Text style={{ color: '#38bdf8', fontWeight: 'bold' }}>123456</Text> for {empId}
             </Text>
-          </TouchableOpacity>
-        </View>
+
+            <TextInput
+              value={otp}
+              onChangeText={setOtp}
+              placeholder="Enter 6-digit Demo OTP"
+              placeholderTextColor="#64748b"
+              keyboardType="number-pad"
+              maxLength={6}
+              style={{
+                backgroundColor: '#070e24',
+                borderWidth: 1,
+                borderColor: '#38bdf8',
+                borderRadius: 8,
+                paddingHorizontal: 12,
+                paddingVertical: 12,
+                fontSize: 18,
+                fontWeight: 'bold',
+                textAlign: 'center',
+                letterSpacing: 6,
+                color: '#ffffff',
+              }}
+            />
+
+            <TouchableOpacity
+              disabled={loading}
+              onPress={handleVerifyOtp}
+              style={{
+                paddingVertical: 12,
+                borderRadius: 8,
+                backgroundColor: '#0284c7',
+                alignItems: 'center',
+              }}
+            >
+              {loading ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <Text style={{ color: '#ffffff', fontSize: 15, fontWeight: 'bold' }}>
+                  Verify Account
+                </Text>
+              )}
+            </TouchableOpacity>
+
+            <TouchableOpacity onPress={() => setMode('login')}>
+              <Text style={{ textAlign: 'center', color: '#94a3b8', fontSize: 13 }}>
+                Back to Login
+              </Text>
+            </TouchableOpacity>
+          </View>
+        )}
       </View>
     </View>
   );

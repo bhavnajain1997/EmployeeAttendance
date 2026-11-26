@@ -1,5 +1,5 @@
-
-import { createHashRouter, RouterProvider } from "react-router-dom";
+import React from "react";
+import { createHashRouter, RouterProvider, Navigate } from "react-router-dom";
 import Login from "./Login";
 import Dashboard from "./Dashboard";
 import Employees from "./Employees";
@@ -8,37 +8,75 @@ import AttendanceRecord from "./AttendanceRecord";
 import WfhRequests from "./WfhRequests";
 import QRCode from "./QRCode";
 
+const ProtectedRoute = ({ children }) => {
+  const user =
+    localStorage.getItem("vorldx_user") ||
+    localStorage.getItem("loggedInUser");
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  return children;
+};
+
 const Body = () => {
   const appRouter = createHashRouter([
     {
       path: "/",
-      element: <Login navigate={(path) => {
-        window.location.hash = `#${path}`;
-      }} />,
+      element: <Login />,
+    },
+    {
+      path: "/login",
+      element: <Login />,
     },
     {
       path: "/dashboard",
-      element: <Dashboard />,
+      element: (
+        <ProtectedRoute>
+          <Dashboard />
+        </ProtectedRoute>
+      ),
     },
     {
       path: "/employees",
-      element: <Employees />,
+      element: (
+        <ProtectedRoute>
+          <Employees />
+        </ProtectedRoute>
+      ),
     },
     {
       path: "/attendancepolicies",
-      element: <AttendancePolicies />,
+      element: (
+        <ProtectedRoute>
+          <AttendancePolicies />
+        </ProtectedRoute>
+      ),
     },
     {
       path: "/attendancerecords",
-      element: <AttendanceRecord />,
+      element: (
+        <ProtectedRoute>
+          <AttendanceRecord />
+        </ProtectedRoute>
+      ),
     },
     {
       path: "/wfhrequests",
-      element: <WfhRequests />,
+      element: (
+        <ProtectedRoute>
+          <WfhRequests />
+        </ProtectedRoute>
+      ),
     },
     {
       path: "/qrcode",
-      element: <QRCode />,
+      element: (
+        <ProtectedRoute>
+          <QRCode />
+        </ProtectedRoute>
+      ),
     },
   ]);
 

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,29 +7,46 @@ import {
   ScrollView,
 } from 'react-native';
 import QRCodeSVG from 'react-native-qrcode-svg';
-import { FontAwesome5, FontAwesome } from '@expo/vector-icons';
+import { FontAwesome } from '@expo/vector-icons';
 
+const API_URL = 'http://192.168.29.25:5000';
 const QRCode = ({ navigate }) => {
   const [qrToken, setQrToken] = useState('');
   const [countdown, setCountdown] = useState(30);
 
-  // Dynamic token generation logic preserved
-  const generateNewToken = () => {
-    const payload = {
-      officeId: 'VORLDX_HQ_01',
-      token: 'VX_ATTN_' + Math.random().toString(36).substring(2, 8).toUpperCase(),
-      timestamp: Date.now(),
-    };
-    setQrToken(JSON.stringify(payload));
+  const fetchLiveQr = useCallback(async () => {
+    try {
+      const response = await fetch(`${API_URL}/api/qr/current`);
+      if (response.ok) {
+        const data = await response.json();
+        setQrToken(
+          JSON.stringify({
+            officeId: data.officeId || 'VORLDX-HQ-01',
+            token: data.token,
+            timestamp: Date.now(),
+          })
+        );
+        setCountdown(data.expiresIn || 30);
+        return;
+      }
+    } catch (error) {}
+
+    setQrToken(
+      JSON.stringify({
+        officeId: 'VORLDX-HQ-01',
+        token: 'VX_ATTN_' + Math.random().toString(36).substring(2, 8).toUpperCase(),
+        timestamp: Date.now(),
+      })
+    );
     setCountdown(30);
-  };
+  }, []);
 
   useEffect(() => {
-    generateNewToken();
+    fetchLiveQr();
     const timer = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
-          generateNewToken();
+          fetchLiveQr();
           return 30;
         }
         return prev - 1;
@@ -37,11 +54,10 @@ const QRCode = ({ navigate }) => {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, []);
+  }, [fetchLiveQr]);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#ffffff' }}>
-      {/* 1. Header with Back Button */}
       <View
         style={{
           flexDirection: 'row',
@@ -66,7 +82,7 @@ const QRCode = ({ navigate }) => {
           <FontAwesome name="arrow-left" size={16} color="#ffffff" />
         </TouchableOpacity>
         <Text style={{ color: '#070e24', fontSize: 20, fontWeight: 'bold', letterSpacing: -0.5 }}>
-          QR Attendance
+          Office QR Kiosk
         </Text>
         <View style={{ width: 38 }} />
       </View>
@@ -81,7 +97,6 @@ const QRCode = ({ navigate }) => {
         }}
         showsVerticalScrollIndicator={false}
       >
-        {/* 2. Main Dark Blue Box */}
         <View
           style={{
             width: '100%',
@@ -92,14 +107,9 @@ const QRCode = ({ navigate }) => {
             borderWidth: 1,
             borderColor: '#1e293b',
             alignItems: 'center',
-            shadowColor: '#000',
-            shadowOffset: { width: 0, height: 4 },
-            shadowOpacity: 0.2,
-            shadowRadius: 8,
             elevation: 5,
           }}
         >
-          {/* QR Icon Badge */}
           <View
             style={{
               width: 50,
@@ -132,7 +142,6 @@ const QRCode = ({ navigate }) => {
             Scan this dynamic screen with VorldX Employee App to punch attendance.
           </Text>
 
-          {/* White Card holding the QR */}
           <View
             style={{
               backgroundColor: '#ffffff',
@@ -140,11 +149,6 @@ const QRCode = ({ navigate }) => {
               borderRadius: 18,
               borderWidth: 3,
               borderColor: '#38bdf8',
-              shadowColor: '#000',
-              shadowOffset: { width: 0, height: 2 },
-              shadowOpacity: 0.1,
-              shadowRadius: 4,
-              elevation: 3,
               marginBottom: 20,
               alignItems: 'center',
               justifyContent: 'center',
@@ -164,7 +168,6 @@ const QRCode = ({ navigate }) => {
             )}
           </View>
 
-          {/* Live Refresh Counter */}
           <View
             style={{
               flexDirection: 'row',
@@ -189,9 +192,8 @@ const QRCode = ({ navigate }) => {
             </Text>
           </View>
 
-          {/* Force Refresh Button */}
           <TouchableOpacity
-            onPress={generateNewToken}
+            onPress={fetchLiveQr}
             style={{
               width: '100%',
               backgroundColor: '#38bdf8',
@@ -206,7 +208,7 @@ const QRCode = ({ navigate }) => {
           >
             <FontAwesome name="refresh" size={14} color="#070e24" />
             <Text style={{ color: '#070e24', fontSize: 14, fontWeight: 'bold' }}>
-              Force Rotate Token
+              Sync Token
             </Text>
           </TouchableOpacity>
         </View>

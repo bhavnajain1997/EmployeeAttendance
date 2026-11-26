@@ -1,4 +1,3 @@
-
 const mongoose = require("mongoose");
 
 const attendanceSchema = new mongoose.Schema(
@@ -28,7 +27,7 @@ const attendanceSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["Present", "Late", "Half Day", "Absent"],
+      enum: ["Present", "Late", "Half Day", "WFH", "Absent"],
       default: "Absent",
     },
   },
