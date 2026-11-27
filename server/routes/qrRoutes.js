@@ -4,7 +4,7 @@ const crypto = require("crypto");
 const router = express.Router();
 
 let activeQr = {
-  officeId: "VORLDX-HQ-01",
+  officeId: "OFFICE-HQ-01",
   token: "",
   expiresAt: 0,
 };

@@ -164,7 +164,7 @@ const Login = ({ onLoginSuccess }) => {
               letterSpacing: 0.5,
             }}
           >
-            VorldX Employee App
+             Employee Attendance App
           </Text>
           <Text
             style={{
@@ -269,9 +269,7 @@ const Login = ({ onLoginSuccess }) => {
                 alignItems: 'center',
               }}
             >
-              <Text style={{ color: '#94a3b8', fontSize: 12 }}>
-                Fill Demo Employee (EMP-102 / 1234)
-              </Text>
+              
             </TouchableOpacity>
 
             <TouchableOpacity onPress={() => setMode('register')}>
@@ -283,7 +281,7 @@ const Login = ({ onLoginSuccess }) => {
                   marginTop: 4,
                 }}
               >
-                First-time user? Register & Verify with Demo OTP
+                First-time user? Register 
               </Text>
             </TouchableOpacity>
           </View>

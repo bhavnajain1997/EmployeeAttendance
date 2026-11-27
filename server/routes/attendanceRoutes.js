@@ -70,7 +70,7 @@ router.post("/scan", async (req, res) => {
     const parsedQr = typeof qrData === "string" ? JSON.parse(qrData) : qrData;
     const timestamp = Number(parsedQr.timestamp);
     const now = Date.now();
-    const validOffices = ["VORLDX-HQ-01", "VORLDX_HQ_01"];
+    const validOffices = ["OFFICE-HQ-01", "OFFICE-HQ-01"];
 
     if (
       !validOffices.includes(parsedQr.officeId) ||

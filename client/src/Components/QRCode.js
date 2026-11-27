@@ -8,7 +8,7 @@ const QRCode = () => {
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false);
   const [qrPayload, setQrPayload] = useState("");
   const [tokenCode, setTokenCode] = useState("");
-  const [officeId, setOfficeId] = useState("VORLDX-HQ-01");
+  const [officeId, setOfficeId] = useState("OFFICE-HQ-01");
   const [countdown, setCountdown] = useState(30);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -25,14 +25,14 @@ const QRCode = () => {
       const data = await response.json();
 
       const payload = JSON.stringify({
-        officeId: data.officeId || "VORLDX-HQ-01",
+        officeId: data.officeId || "OFFICE-HQ-01",
         token: data.token,
         timestamp: Date.now(),
       });
 
       setQrPayload(payload);
       setTokenCode(data.token);
-      setOfficeId(data.officeId || "VORLDX-HQ-01");
+      setOfficeId(data.officeId || "OFFICE-HQ-01");
       setCountdown(data.expiresIn || 30);
     } catch (err) {
       setError("Unable to sync QR with backend server. Check port 5000.");
@@ -68,7 +68,7 @@ const QRCode = () => {
         <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-8 flex flex-col items-center text-center shadow-2xl">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-medium mb-4">
             <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>Display Paired: {officeId}</span>
+            <span>Display Paired: OFFICE-HQ-01</span>
           </div>
 
           <h1 className="text-2xl font-bold tracking-tight">
@@ -76,7 +76,7 @@ const QRCode = () => {
           </h1>
 
           <p className="text-xs text-slate-400 mt-2 mb-6">
-            Scan this dynamic QR code using the VorldX Employee App to check in or check out.
+            Scan this dynamic QR code using the Office Employee App to check in or check out.
           </p>
 
           {error ? (
