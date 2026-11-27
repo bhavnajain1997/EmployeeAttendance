@@ -117,6 +117,3 @@ npx expo start
 
 ```
 
-*(Bas `<your-github-repo-url>` ki jagah apni repository ka URL daal dein aur commit kar dein!)*
-
-```
